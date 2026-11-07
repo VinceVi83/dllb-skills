@@ -32,11 +32,11 @@ FIELD_PROMPTS = {
     ),
     "venue": "physical place with a city — NOT the seller (Fnac, Ticketmaster), NOT the buyer",
     "date": "date of the EVENT — NOT the purchase date, NOT the printing date",
-    "event_name": "short title of the appointment — NOT the location, NOT the person",
+    "event_name": "the action/activity the user will do. No date, no time, no place.",
     "localisation": (
-        "place where the event happens. Includes virtual meeting platforms even lowercase: "
-        "'sur teams' -> teams, 'via zoom' -> zoom, 'sur meet' -> meet, 'sur discord' -> discord. "
-        "Strip the preposition ('sur', 'a', 'via', 'aux'). "
+        "a PLACE: venue, address, city, room, or online meeting tool "
+        "(teams, zoom, meet, discord). "
+        "Drop the leading preposition (à, au, aux, sur, via, chez, en, dans). "
         "NOT a time, NOT a person, NOT the title."
     ),
 }
@@ -139,10 +139,20 @@ def _extract(field: str, text: str, rejected: list) -> list:
             'Ex: "demain 14h" -> 20261102T140000. No time -> 000000.\n'
             'If no date in text: {"candidates": []}.'
         )
+    elif field == "event_name":
+        rules = (
+            "Copy the action phrase from the text, verbatim. "
+            "Drop the date, the time and the place words. "
+            'If there is no action: {"candidates": []}.'
+        )
+    elif field == "localisation":
+        rules = (
+            "Return the place name only, no preposition.\n"
+            'If there is no place: {"candidates": []}.'
+        )
     else:
         rules = (
-            "Return the SHORTEST contiguous span, verbatim from the text.\n"
-            "NEVER return the whole input text.\n"
+            "Return the SHORTEST contiguous span, verbatim.\n"
             'If not present: {"candidates": []}.'
         )
 
@@ -302,7 +312,7 @@ def create_spectacle_from_ticket(payload: str) -> dict:
     stored = _store_ticket_file(path, name)
     logger.info(f"ticket stored: {stored}")
     ticket = _extract_all(text, TICKET_FIELDS, cfg.agenda.forbidden_info)
-    artist = ticket.get("artist")
+    artist = 'Concert : ' + ticket.get("artist")
     venue = ticket.get("venue") or "Unknown venue"
     date = _normalize_date(ticket.get("date"))
     event_title = _event_title(artist, date)
@@ -356,14 +366,16 @@ def _make_description(fields: dict, fallback: str) -> str:
 
 def create_event_from_text(user_prompt: str) -> dict:
     fields = _extract_all(user_prompt, EVENT_FIELDS, ["none"])
-    if not fields.get("event_name"):
-        logger.info("event_name missing")
-        return "Failed: event_name missing"
-
     date = _normalize_date(fields.get("date"))
     if not date:
         logger.info("date missing or invalid")
         return "Failed: date missing or invalid"
+    if not fields.get("event_name"):
+        logger.info("event_name missing")
+        fields["event_name"] = user_prompt[:80]
+    if not fields.get("localisation"):
+        logger.info("localisation missing")
+        fields["localisation"] = "Unknown location"
 
     result = create_event_ics(
         name=fields["event_name"],

@@ -3,7 +3,7 @@ VERSION:2.0
 BEGIN:VEVENT
 UID:{uid}
 DTSTAMP:{now}
-SUMMARY:CONCERT: {artist}
+SUMMARY: {artist}
 DTSTART;TZID=Europe/Paris:{dtstart}
 DTEND;TZID=Europe/Paris:{dtend}
 LOCATION:{location}

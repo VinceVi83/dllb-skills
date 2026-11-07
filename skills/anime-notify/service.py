@@ -21,7 +21,7 @@ class AnimeCard:
     """
     def __init__(self, poster_div):
         self.poster_div = poster_div
-        self.article_parent = poster_div.find_parent("article", class_="anime")
+        self.article_parent = poster_div if getattr(poster_div, "name", None) == "article" else poster_div.find_parent("article")
         self.status = "none"
         if self.article_parent and self.article_parent.has_attr("data-library-status"):
             status_value = self.article_parent["data-library-status"].strip()
@@ -30,20 +30,34 @@ class AnimeCard:
 
         self.name = "Unknown"
         if self.article_parent:
-            title_tag = self.article_parent.find("h3", class_="main-title")
-            if title_tag and title_tag.a:
-                self.name = title_tag.a.text.strip()
+            title_link = self.article_parent.find("a", attrs={"data-anime-item-target": "preferredTitle"})
+            if title_link:
+                self.name = (title_link.get("title") or title_link.get_text(" ", strip=True)).strip()
+            else:
+                title_tag = self.article_parent.find("h3", class_="main-title")
+                if title_tag and title_tag.a:
+                    self.name = title_tag.a.text.strip()
 
+        release_state = poster_div.find("a", class_="lc-anime-details-card__poster-overlays__release-state")
+        episode_tag = release_state.find("div") if release_state else None
         schedule_info_tag = poster_div.find("div", class_="release-schedule-info")
-        self.episode_info = schedule_info_tag.text.strip() if schedule_info_tag else "EP ?"
-        img_tag = poster_div.find("img", {"data-anime-card-target": "poster"})
-        self.poster_url = img_tag["src"] if img_tag else None
-        time_tag = poster_div.find("time", {"data-anime-card-target": "countdown"})
+        self.episode_info = (episode_tag.get_text(" ", strip=True) if episode_tag else
+                             schedule_info_tag.get_text(" ", strip=True) if schedule_info_tag else "EP ?")
+        img_tag = poster_div.find("img", {"data-anime-item-target": "poster"})
+        if not img_tag:
+            img_tag = poster_div.find("img", {"data-anime-card-target": "poster"})
+        self.poster_url = img_tag.get("src") if img_tag else None
+        time_tag = poster_div.find("time", attrs={"data-timestamp": True})
+        if not time_tag:
+            time_tag = poster_div.find("time", {"data-anime-card-target": "countdown"})
         if time_tag:
             self.countdown = time_tag.text.strip()
             self.timestamp = time_tag.get("data-timestamp")
         else:
-            if self.article_parent and self.article_parent.has_attr("data-premiere"):
+            if self.article_parent and self.article_parent.has_attr("data-anime-item-premiere-value"):
+                self.timestamp = self.article_parent["data-anime-item-premiere-value"]
+                self.countdown = "Scheduled date"
+            elif self.article_parent and self.article_parent.has_attr("data-premiere"):
                 self.timestamp = self.article_parent["data-premiere"]
                 self.countdown = "Scheduled date"
             else:
@@ -81,7 +95,9 @@ def _extract_and_filter_animes(file_name, hide_releases=False, sort_by_countdown
 
     with open(file_name, "r", encoding="utf-8") as f:
         soup = BeautifulSoup(f.read(), "html.parser")
-    poster_containers = soup.find_all("div", class_="poster-container", attrs={"data-anime-card-target": "posterContainer"})
+    poster_containers = soup.select("article[data-anime-id]")
+    if not poster_containers:
+        poster_containers = soup.find_all("div", class_="poster-container", attrs={"data-anime-card-target": "posterContainer"})
     strict_statuses = ["watching", "planning", "considering"]
     extracted_animes = []
     for container in poster_containers:

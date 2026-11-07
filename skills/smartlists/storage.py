@@ -14,7 +14,7 @@ class ListStorage:
     Handles reading and writing list files on disk as JSON.
 
     Operates as follows:
-        1. Resolves the data directory from cfg.BASE_DIR.
+        1. Resolves the data directory path using the configuration.
         2. Builds file paths from subject and type using a slug convention.
         3. Provides read/write helpers with timestamp management.
         4. Never deletes files; write() only creates or updates.
