@@ -114,6 +114,7 @@ def get_ask_tools_list():
 def generate_ask_tools_prompt():
     template_content = cfg.agents.ask_tools_router
     ask_tools_list = get_ask_tools_list()
+    # logger.info(f"[generate_ask_tools_prompt] ask_tools_list:\n{ask_tools_list}")
     return template_content.replace("{{ASK_TOOLS_LIST}}", ask_tools_list)
 
 def ask(request_str: str) -> str:

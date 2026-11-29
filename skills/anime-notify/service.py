@@ -130,7 +130,6 @@ def _notif(anime):
         return
 
     mapping_sites = {
-        "Mushoku Tensei Ⅲ: Isekai Ittara Honki Dasu": "Crunchyroll"
     }
     streaming_site = mapping_sites.get(anime.name, "[Streaming site]")
 

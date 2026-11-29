@@ -45,7 +45,7 @@ class ListManager:
 
     def _call_llm(self, system_prompt, user_prompt):
         try:
-            raw_result = llm.call(system_prompt, user_prompt, model='ministral-3:14b',mode='summarize')
+            raw_result = llm.call(system_prompt, user_prompt, model=cfg.common.llm_gateway.model.mcp,mode='summarize')
         except Exception as exc:
             logger.error("LLM call raised an exception: %s", exc)
             return None
