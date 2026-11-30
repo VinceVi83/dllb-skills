@@ -44,7 +44,8 @@ def _normalize(name: str) -> str:
 def _call(factory):
     with _CALL_LOCK:
         try:
-            return asyncio.run(factory())
+            result = asyncio.run(factory())
+            return str(result)
         except RuntimeError as e:
             return f"ERROR (async loop detected): {e}"
         except Exception as e:
@@ -111,7 +112,6 @@ def _resolve_coffee(request_str: str) -> dict:
     decision = json.loads(res["content"])
 
     tool_name = decision.get("tool")
-    logger.info(f'VNG {decision} {tool_name}')
     if not tool_name:
         return {"error": f"No Tool : {decision.get('reason', '')}"}
 
@@ -146,7 +146,8 @@ def ask_coffee(request_str: str, debug: bool = False) -> str:
     if debug:
         return f"Tool called: {name} {args}".rstrip()
 
-    return func(**args)
+    result = func(**args)
+    return result if isinstance(result, str) else json.dumps(result, default=str)
 
 
 def power_on() -> str:
@@ -268,6 +269,6 @@ def TU_coffee():
 
 if __name__ == "__main__":
     # TU_coffee()
-    # print(ask_coffee('Fait moi un cappuccino'))
+    print(ask_coffee('Fait moi un cappuccino'))
 
-    # print(repr(get_status()))
+    # print((get_status()))
