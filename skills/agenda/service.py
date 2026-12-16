@@ -4,7 +4,7 @@ import logging
 
 from skills.agenda.calendar import CalendarService
 from common.conf_manager import cfg
-from common.llm_client import llm
+from common.llm_client import clean_tool_name, extract_json, llm
 from datetime import datetime
 import skills.agenda.ticket_pipeline as ticket_pipeline
 import re
@@ -57,9 +57,11 @@ def _resolve_agenda(request_str: str) -> dict:
     Return {"function": "<module>.<nom>", "args": {...}} or {"error": "..."}.
     """
     local_res = llm.call(_build_tools_prompt(), request_str, model=cfg.common.llm_gateway.model.mcp)
-    decision = json.loads(local_res['content'])
+    decision = extract_json(local_res.get('content', ''))
+    if not isinstance(decision, dict):
+        return {"error": f"LLM returned invalid JSON: {local_res.get('content', '')[:200]}"}
 
-    tool_name = decision.get("tool")
+    tool_name = clean_tool_name(str(decision.get("tool") or ""))
     if not tool_name:
         return {"error": f"No Tool : {decision.get('reason', '')}"}
 

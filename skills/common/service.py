@@ -1,7 +1,6 @@
 from common.conf_manager import cfg, Utils
-from common.llm_client import llm
+from common.llm_client import clean_tool_name, extract_json, llm
 from datetime import datetime
-import json
 
 import logging
 logger = logging.getLogger(__name__)
@@ -26,12 +25,11 @@ def ask_create_task(request_str: str) -> str:
         + cfg.agents.common_create_task
     )
     local_res = llm.call(system_prompt, request_str, model=cfg.common.llm_gateway.model.mcp)
-    try:
-        decision = json.loads(local_res["content"])
-    except (json.JSONDecodeError, KeyError):
+    decision = extract_json(local_res.get("content", ""))
+    if not isinstance(decision, dict):
         return f"LLM returned invalid JSON: {local_res.get('content', '')[:200]}"
 
-    tool_name = decision.get("tool")
+    tool_name = clean_tool_name(str(decision.get("tool") or ""))
     if not tool_name:
         return f"No Tool : {decision.get('reason', '')}"
 
@@ -91,14 +89,14 @@ def ask_send_msg(request_str: str) -> str:
     now = datetime.now()
     system_prompt = f"Current datetime: {now.strftime('%Y-%m-%d %H:%M:%S')}\n\n" + cfg.agents.common_relay_message
     local_res = llm.call(system_prompt, request_str, model=cfg.common.llm_gateway.model.mcp)
-    try:
-        decision = json.loads(local_res["content"])
-        action = decision.get("send") or decision.get("send_now") or decision.get("tool")
-        message = (decision.get("message") or "").strip()
-    except json.JSONDecodeError:
-        logger.error(f"Invalid JSON response: {local_res['content']}")
+    decision = extract_json(local_res.get("content", ""))
+    if not isinstance(decision, dict):
+        logger.error(f"Invalid JSON response: {local_res.get('content', '')}")
         action = 'send_now'
         message = request_str.strip()
+    else:
+        action = clean_tool_name(str(decision.get("send") or decision.get("send_now") or decision.get("tool") or ""))
+        message = (decision.get("message") or "").strip()
     if not action:
         return f"No action: {decision}"
 

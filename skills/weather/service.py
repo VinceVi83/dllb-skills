@@ -1,7 +1,7 @@
 import logging
 from skills.weather.weather import WeatherHaApi
 from common.conf_manager import cfg
-from common.llm_client import llm
+from common.llm_client import clean_tool_name, llm
 
 logger = logging.getLogger(__name__)
 
@@ -54,12 +54,12 @@ def ask_weather_question(request_str: str) -> str:
     response = llm.call(cfg.agents.weather_select_weather_report, request_str)
     if not response:
         return "Failed to select weather mode"
-    mode = response.get('content', '')
     tools_map = {
         "weather_current": get_live_current_weather,
         "weather_daily": get_today_12h_forecast,
         "weather_tomorrow": get_tomorrow_forecast,
     }
+    mode = clean_tool_name(response.get('content', ''), known_tools=tools_map)
     tool_fn = tools_map.get(mode)
     if tool_fn is None:
         return f"Unknown mode: {mode}"

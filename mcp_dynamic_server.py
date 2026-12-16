@@ -6,7 +6,7 @@ import inspect
 from pathlib import Path
 import asyncio
 from common.conf_manager import cfg
-from common.llm_client import llm
+from common.llm_client import clean_tool_name, llm
 from fastmcp import FastMCP
 import traceback
 import logging
@@ -56,8 +56,8 @@ def auto_register_tools(mcp_instance):
 def _route_to_ask_tool(request_str: str) -> str | None:
     system_prompt = generate_ask_tools_prompt()
     raw = llm.call(system_prompt, request_str, model=cfg.common.llm_gateway.model.mcp, mode='summarize')
-    tool_name = raw.get("content", "").strip()
-    if not tool_name or tool_name == "None":
+    tool_name = clean_tool_name(raw.get("content", ""), known_tools=ask_tools_registry)
+    if not tool_name or tool_name.rstrip(".").lower() == "none":
         return None
     return tool_name
 

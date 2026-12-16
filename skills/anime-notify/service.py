@@ -71,23 +71,58 @@ class AnimeCard:
             except ValueError:
                 pass
 
-def _livechart_scrap(test_mode=False):
+SEASONS = ["winter", "spring", "summer", "fall"]
+
+def _livechart_scrap(url="https://www.livechart.me/", out_dir=None, test_mode=False):
     current_dir = os.path.dirname(os.path.abspath(__file__))
+    out_dir = out_dir or current_dir
+    os.makedirs(out_dir, exist_ok=True)
     project_root = os.path.abspath(os.path.join(current_dir, "../.."))
     scraper_path = os.path.join(project_root, "skills", "scrap-url", "scrap_url.py")
     session_file = os.path.join(current_dir, "livechart.json")
     cmd = [
         sys.executable, scraper_path,
-        "--url", "https://www.livechart.me/",
+        "--url", url,
         "-s", session_file,
-        "-o", current_dir
+        "-o", out_dir
     ]
     if test_mode:
         cmd.append("-t")
-    print(f"Executing: {' '.join(cmd)}")
+    logger.info(f"Executing: {' '.join(cmd)}")
     result = subprocess.run(cmd, capture_output=False, text=True)
     if result.returncode != 0:
-        print(f"Error executing scraper. Return code: {result.returncode}")
+        logger.info(f"Error executing scraper. Return code: {result.returncode}")
+
+def _previous_season_url():
+    now = datetime.now()
+    index = (now.month % 12) // 3
+    year = now.year + (1 if now.month == 12 else 0)
+    index -= 1
+    if index < 0:
+        index = 3
+        year -= 1
+    return f"https://www.livechart.me/{SEASONS[index]}-{year}/tv"
+
+def _count_soon(animes, days=7):
+    now = time.time()
+    limit = now + days * 86400
+    n = 0
+    for a in animes.values():
+        try:
+            if a.timestamp and now <= int(a.timestamp) <= limit:
+                n += 1
+        except ValueError:
+            pass
+    return n
+
+def _scrap_previous_season():
+    out_dir = os.path.join(os.path.dirname(os.path.abspath(__file__)), "prev_season")
+    _livechart_scrap(url=_previous_season_url(), out_dir=out_dir)
+    htmls = [f for f in os.listdir(out_dir) if f.endswith("_raw.html")]
+    if not htmls:
+        return []
+    _, animes = _extract_and_filter_animes(os.path.join(out_dir, htmls[0]), hide_releases=False, sort_by_countdown=True)
+    return list(animes.values())
 
 def _extract_and_filter_animes(file_name, hide_releases=False, sort_by_countdown=False):
     if not os.path.exists(file_name):
@@ -146,7 +181,7 @@ def _notif(anime):
 
     cleaned_name = re.sub(r'[^a-zA-Z0-9\s-]', '', anime.name)
     cleaned_name = cleaned_name.replace(' ', '_')
-    print(f"Calling Utils.add_oneshot_task for {anime.name} at timestamp {timestamp_cut}")
+    logger.info(f"Calling Utils.add_oneshot_task for {anime.name} at timestamp {timestamp_cut}")
     Utils.add_oneshot_task(
         task_id=f"notif_{cleaned_name}",
         function="mcp_server.send_discord_msg",
@@ -158,14 +193,20 @@ def _notif(anime):
 
 def notify_new_anime():
     """
-    Scans the anime list and triggers Discord notifications for any episodes 
-    scheduled to release today.
+    Scans the anime list and triggers Discord notifications for any episodes
+    scheduled to release today. If fewer than 5 animes release within 7 days,
+    the previous season page is also checked (one step back only).
     """
     _livechart_scrap()
     _, dico_animes = _extract_and_filter_animes(target_file, hide_releases=False, sort_by_countdown=True)
+    animes = list(dico_animes.values())
+
+    if _count_soon(dico_animes) < 5:
+        animes += _scrap_previous_season()
+
     today_start = datetime.now().timestamp()
     today_end = (datetime.now() + timedelta(days=1)).timestamp()
-    for anime in dico_animes.values():
+    for anime in animes:
         if anime.timestamp:
             try:
                 anime_ts = int(anime.timestamp)

@@ -9,9 +9,10 @@ Selection rules
 1. Prioritize the domain: Identify the main domain of the request.
 2. Exact match: If the request contains specific keywords for a tool, use it.
 3. Fallback: If no tool clearly matches, return None.
-4. Strict format: Respond ONLY with the tool name or None.
+4. Strict format: Respond ONLY with the bare tool name or None.
 
 Constraints
 - Never add extra text.
+- Never use markdown formatting: no backticks, no code fences, no bold, no quotes around the name.
 - Never invent a tool name.
 - Always return None if no tool matches.
