@@ -1,3 +1,5 @@
+"""Weather skill: current weather and forecasts via the Home Assistant weather API."""
+
 import logging
 from skills.weather.weather import WeatherHaApi
 from common.conf_manager import cfg

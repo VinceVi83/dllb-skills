@@ -1,16 +1,15 @@
-"""Ask-router selftest: routes every TEST_CASES entry of skills/*/service.py through the LLM
-router live — replaces `python mcp_dynamic_server.py test`. Standalone in the progress_bar_example
-style: one bar cell per case, `[i/N] PASS/FAIL` detail lines (parsed into the master runner's
-fractional bar), then a synthesis. Skill filter: `python tests/selftest.py weather`. `--list`
-prints one skill name per line; `tests/run_all.py` uses it to expand this part into one part
-per service, so the master bar counts services (`0/n`) instead of a single `0/1` cell."""
+"""Ask-router selftest: routes every TEST_CASES entry of skills/*/service.py through the LLM router live.
+
+Usage: `python tests/selftest.py [service ...]` — launcher mode: one bar cell per service (`0/n`).
+`--part [service ...]` runs the cases directly (one cell per case); `--list` prints services, one per line."""
 
 import logging
 import os
+import subprocess
 import sys
 from pathlib import Path
 
-_ROOT = Path(__file__).absolute().parents[1]
+_ROOT = Path(__file__).resolve().parents[1]
 if str(_ROOT) not in sys.path:
     sys.path.insert(0, str(_ROOT))
 os.chdir(_ROOT)  # the server registers skills from the cwd, like `python mcp_dynamic_server.py`
@@ -22,11 +21,14 @@ from mcp_dynamic_server import discover_test_cases, run_one_test
 logging.disable(logging.NOTSET)
 
 BAR_OPTIONS = {"title": "router", "cell_width": 2}
-CELL_NAME_WIDTH = 40
+CFG_CELL_NAME_WIDTH = 40
+CFG_FAIL_DETAIL_CHARS = 200
+CFG_SELFTST = [sys.executable, "tests/selftest.py"]
+CFG_LIST_TIMEOUT_SECONDS = 120
 
 
 def _quiet_console_logs():
-    """Mute INFO logs on the console during the run (debug.log keeps them). Returns (handler, level)."""
+    # the bar lines must not be buried under the run's INFO logs; debug.log keeps them
     root = logging.getLogger()
     console = next((h for h in root.handlers
                     if isinstance(h, logging.StreamHandler)
@@ -44,7 +46,7 @@ def _restore_console(handler, level):
 
 
 def _list_services():
-    """Print one skill name per line (for `tests/run_all.py`); every log muted, stdout stays pure."""
+    # stdout stays pure (one skill name per line) for the launcher: every log muted
     logging.disable(logging.CRITICAL)
     try:
         cases = discover_test_cases()
@@ -55,9 +57,40 @@ def _list_services():
     return 0
 
 
-def main(argv):
-    if argv and argv[0] == "--list":
-        return _list_services()
+def _services() -> list[str]:
+    # [] on any failure: the launcher then falls back to a single `selftest` part
+    try:
+        proc = subprocess.run([*CFG_SELFTST, "--list"], cwd=str(_ROOT),
+                              capture_output=True, text=True, timeout=CFG_LIST_TIMEOUT_SECONDS)
+    except (OSError, subprocess.SubprocessError):
+        return []
+    if proc.returncode != 0:
+        return []
+    return [line.strip() for line in proc.stdout.splitlines() if line.strip()]
+
+
+def _launch(argv: list[str]) -> int:
+    # the shared runner counts parts (one bar cell each): expand `selftest` into one part per service
+    import common.tests.test_all as runner
+    original = runner.discover_parts  # captured before the patch below
+
+    def discover_parts():
+        base = original()
+        parts = [part for part in base if part[0] != "selftest"]
+        if any(name == "selftest" for name, _ in base):
+            services = _services()
+            if services:
+                parts.extend((s, [*CFG_SELFTST, "--part", s]) for s in services)
+            else:
+                # `--part` with no service runs every case — and keeps the child out of launcher mode
+                parts.append(("selftest", [*CFG_SELFTST, "--part"]))
+        return parts
+
+    runner.discover_parts = discover_parts
+    return runner.main(argv)
+
+
+def _run_cases(argv: list[str]) -> int:
     all_cases = discover_test_cases()
     cases = all_cases
     if argv:
@@ -78,7 +111,7 @@ def main(argv):
     failed = []
     try:
         for i, (skill, request, expected, validator) in enumerate(cases):
-            bar.begin(i, f"{skill}: {request}"[:CELL_NAME_WIDTH])
+            bar.begin(i, f"{skill}: {request}"[:CFG_CELL_NAME_WIDTH])
             _skill, _request, _exp, executed, passed, result = run_one_test(
                 skill, request, expected, validator)
             bar.record("ok" if passed else "fail")
@@ -87,7 +120,7 @@ def main(argv):
                 line += f"  expected={_exp} executed={executed}"
             bar.say(line)
             if not passed:
-                failed.append((skill, request, _exp, executed, str(result)[:200]))
+                failed.append((skill, request, _exp, executed, str(result)[:CFG_FAIL_DETAIL_CHARS]))
     finally:
         cfg.debug = False
         _restore_console(console, level)
@@ -101,6 +134,14 @@ def main(argv):
         print(f"        expected: {expected} --> executed: {executed}")
         print(f"        result: {detail}")
     return 1 if failed else 0
+
+
+def main(argv: list[str]) -> int:
+    if argv and argv[0] == "--list":
+        return _list_services()
+    if argv and argv[0] == "--part":
+        return _run_cases(argv[1:])
+    return _launch(argv)
 
 
 if __name__ == "__main__":

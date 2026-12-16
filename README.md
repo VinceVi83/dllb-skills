@@ -10,7 +10,7 @@ Python MCP server that discovers tools in `skills/*/service.py` and routes reque
 ├── agents/                  # System prompts and templates
 │   └── ask_tools_router.md   # Template for ask_* routing
 ├── common/                  # Shared utilities and configuration
-├── tests/                   # Test suite: run_all.py entry + selftest.py (ask-router part)
+├── tests/                   # Test suite: selftest.py (ask-router: launcher + part modes)
 └── skills/                  # Skill modules
     └── <skill>/             # Individual skill directories
         └── service.py       # Skill implementation (REQUIRED)
@@ -101,22 +101,19 @@ python mcp_dynamic_server.py all            # run TU_* functions
 
 ## Tests
 
-`tests/run_all.py` runs the suite as isolated subprocesses under one fractional progress bar —
-one bar cell per service — then prints `N/M passed - failed: ...`:
+`tests/selftest.py` routes every `TEST_CASES` entry of `skills/*/service.py` through the ask-router
+live — it replaces `python mcp_dynamic_server.py test`. It has two modes:
 
 ```sh
-python tests/run_all.py            # every service (agenda, coffee, common, weather)
-python tests/run_all.py weather    # one service only
-python tests/selftest.py weather   # the same suite alone, with its own per-case bar
+python tests/selftest.py            # launcher: one bar cell per service (agenda, coffee, common, weather)
+python tests/selftest.py weather    # launcher filtered to one service
+python tests/selftest.py --part     # the cases directly, one bar cell per case
+python tests/selftest.py --list     # one service name per line
 ```
 
-It routes every `TEST_CASES` entry of `skills/*/service.py` through the ask-router live — it
-replaces `python mcp_dynamic_server.py test`. `run_all.py` wraps the shared submodule runner
-(`common/tests/test_all.py`, untouched): it asks `tests/selftest.py --list` for the services and
-expands the `selftest` part into one part per service, so the bar counts services (`0/n`). Run
-through `common/tests/test_all.py` directly, the suite stays a single part (`0/1`). The `test`
-and `all` command-line modes still exist; `TU_*` functions run through `run_all_unit_tests`
-(`python mcp_dynamic_server.py all`).
+- The launcher wraps the shared runner (`common/tests/test_all.py`, untouched) and expands the `selftest` part into one part per service via `--list`, so its bar counts `0/n` services; every runner ends with `N/M passed` and a proper exit code.
+- Run through `common/tests/test_all.py` directly, the suite stays a single part (`0/1`, fractional fill from the `[i/N]` lines).
+- The `test` and `all` command-line modes still exist; `TU_*` functions run through `run_all_unit_tests` (`python mcp_dynamic_server.py all`).
 
 ## Credits and license
 

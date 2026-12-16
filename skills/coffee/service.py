@@ -1,3 +1,5 @@
+"""Coffee skill: coffee machine control (power, brew, status, beverages) behind ask_coffee."""
+
 import asyncio
 import inspect
 import json

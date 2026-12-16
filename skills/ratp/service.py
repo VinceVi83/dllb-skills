@@ -1,3 +1,5 @@
+"""RATP skill: departure alerts and itinerary tools generated from the cfg commute profiles."""
+
 from skills.ratp.departure_alert_ratp import Trip, Line, fetch_itinerary
 from datetime import datetime
 from common.conf_manager import cfg, Utils

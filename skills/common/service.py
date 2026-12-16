@@ -1,3 +1,5 @@
+"""Common skill: cross-cutting ask tools — tasks, multiroom audio, Discord messages, server control."""
+
 from common.conf_manager import cfg, Utils
 from common.llm_client import clean_tool_name, extract_json, llm
 from datetime import datetime

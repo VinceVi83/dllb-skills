@@ -1,3 +1,5 @@
+"""Agenda skill: calendar and ticket event queries and creation behind ask_agenda."""
+
 import inspect
 import json
 import logging

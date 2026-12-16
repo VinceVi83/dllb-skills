@@ -1,0 +1,1 @@
+"""Project test parts: run them via `python tests/run_all.py` or the shared master runner."""

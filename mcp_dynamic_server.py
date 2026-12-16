@@ -1,3 +1,5 @@
+"""Dynamic MCP server: discovers skills/*/service.py tools and routes requests to the ask_* functions."""
+
 import os
 import sys
 import re

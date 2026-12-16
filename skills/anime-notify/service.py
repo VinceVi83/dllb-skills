@@ -1,3 +1,5 @@
+"""Anime-notify skill: scrapes livechart.me for the current season and notifies upcoming episodes."""
+
 import os
 import re
 import sys
