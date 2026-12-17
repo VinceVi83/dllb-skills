@@ -104,7 +104,7 @@ def _run_cases(argv: list[str]) -> int:
         return 1
 
     total = len(cases)
-    bar = ProgressBar(total, options=BAR_OPTIONS, env="FAKELLM_BAR")
+    bar = ProgressBar(total, options=BAR_OPTIONS, env="PROGRESS_BAR")
     bar.start()
     console, level = _quiet_console_logs()
     cfg.debug = True
